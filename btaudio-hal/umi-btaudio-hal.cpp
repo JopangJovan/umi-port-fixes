@@ -385,6 +385,10 @@ class UmiBluetoothAudioProviderFactory : public BnBluetoothAudioProviderFactory 
 };
 
 static void runIpcServer() {
+    mkdir("/data/vendor/display", 0755);
+    chmod("/data/vendor/display", 0755);
+    mkdir("/data/vendor/display/hwc3", 0755);
+    chmod("/data/vendor/display/hwc3", 0755);
     unlink(kBtAudioSockPath);
     int sfd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     if (sfd < 0) {

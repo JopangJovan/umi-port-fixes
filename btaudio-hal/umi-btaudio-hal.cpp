@@ -120,11 +120,18 @@ class SessionManager {
         streamState_ = 0;
 
         // Build exact AOSP FMQ MQDescriptor (4 grantors: READPTR, WRITEPTR, DATA, EVFLAGWORD)
+        auto makeGrantor = [](int32_t fdIdx, int32_t off, int64_t ext) {
+            GrantorDescriptor g{};
+            g.fdIndex = fdIdx;
+            g.offset = off;
+            g.extent = ext;
+            return g;
+        };
         outDesc->grantors.clear();
-        outDesc->grantors.push_back(GrantorDescriptor{0, 0, kFmqReadPtrOffset, 8});
-        outDesc->grantors.push_back(GrantorDescriptor{0, 0, kFmqWritePtrOffset, 8});
-        outDesc->grantors.push_back(GrantorDescriptor{0, 0, kFmqDataOffset, kFmqDataSize});
-        outDesc->grantors.push_back(GrantorDescriptor{0, 0, kFmqEventFlagOffset, 4});
+        outDesc->grantors.push_back(makeGrantor(0, kFmqReadPtrOffset, 8));
+        outDesc->grantors.push_back(makeGrantor(0, kFmqWritePtrOffset, 8));
+        outDesc->grantors.push_back(makeGrantor(0, kFmqDataOffset, kFmqDataSize));
+        outDesc->grantors.push_back(makeGrantor(0, kFmqEventFlagOffset, 4));
 
         outDesc->handle.fds.clear();
         outDesc->handle.fds.emplace_back(dup(shmFd_));
@@ -331,75 +338,6 @@ class UmiBluetoothAudioProvider : public BnBluetoothAudioProvider {
         return ScopedAStatus::ok();
     }
 
-    ScopedAStatus parseA2dpConfiguration(
-        const aidl::android::hardware::bluetooth::audio::CodecId & /*codecId*/,
-        const std::vector<uint8_t> & /*configuration*/,
-        aidl::android::hardware::bluetooth::audio::CodecParameters * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus getA2dpConfiguration(
-        const std::vector<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::A2dpRemoteCapabilities> & /*remoteCapabilities*/,
-        const aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::A2dpConfigurationHint & /*hint*/,
-        std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::A2dpConfiguration> * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus setCodecPriority(
-        const aidl::android::hardware::bluetooth::audio::CodecId & /*codecId*/,
-        int32_t /*priority*/) override {
-        return ScopedAStatus::ok();
-    }
-
-    ScopedAStatus getLeAudioAseConfiguration(
-        const std::optional<std::vector<std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDeviceCapabilities>>> & /*remoteSinkAudioCapabilities*/,
-        const std::optional<std::vector<std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDeviceCapabilities>>> & /*remoteSourceAudioCapabilities*/,
-        const std::vector<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioConfigurationRequirement> & /*requirements*/,
-        std::vector<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioAseConfigurationSetting> * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus getLeAudioAseQosConfiguration(
-        const aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioAseQosConfigurationRequirement & /*qosRequirement*/,
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioAseQosConfigurationPair * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus getLeAudioAseDatapathConfiguration(
-        const std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioAseConfiguration> & /*sinkConfig*/,
-        const std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioAseConfiguration> & /*sourceConfig*/,
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDataPathConfigurationPair * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus onSinkAseMetadataChanged(
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::AseState /*state*/,
-        int32_t /*cigId*/, int32_t /*cisId*/,
-        const std::optional<std::vector<std::optional<aidl::android::hardware::bluetooth::audio::MetadataLtv>>> & /*metadata*/) override {
-        return ScopedAStatus::ok();
-    }
-
-    ScopedAStatus onSourceAseMetadataChanged(
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::AseState /*state*/,
-        int32_t /*cigId*/, int32_t /*cisId*/,
-        const std::optional<std::vector<std::optional<aidl::android::hardware::bluetooth::audio::MetadataLtv>>> & /*metadata*/) override {
-        return ScopedAStatus::ok();
-    }
-
-    ScopedAStatus getLeAudioBroadcastConfiguration(
-        const std::optional<std::vector<std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDeviceCapabilities>>> & /*remoteSinkAudioCapabilities*/,
-        const aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioBroadcastConfigurationRequirement & /*requirement*/,
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioBroadcastConfigurationSetting * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus getLeAudioBroadcastDatapathConfiguration(
-        const aidl::android::hardware::bluetooth::audio::AudioContext & /*context*/,
-        const std::vector<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioBroadcastSubgroupConfiguration> & /*subgroups*/,
-        aidl::android::hardware::bluetooth::audio::IBluetoothAudioProvider::LeAudioDataPathConfiguration * /*_aidl_return*/) override {
-        return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
   private:
     SessionType type_;
 };
@@ -433,13 +371,6 @@ class UmiBluetoothAudioProviderFactory : public BnBluetoothAudioProviderFactory 
             return ScopedAStatus::ok();
         }
         return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-    }
-
-    ScopedAStatus getProviderInfo(
-        SessionType /*sessionType*/,
-        std::optional<aidl::android::hardware::bluetooth::audio::IBluetoothAudioProviderFactory::ProviderInfo> *_aidl_return) override {
-        *_aidl_return = std::nullopt;
-        return ScopedAStatus::ok();
     }
 };
 

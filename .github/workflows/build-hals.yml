@@ -55,7 +55,7 @@ jobs:
             https://android.googlesource.com/platform/hardware/interfaces /tmp/aosp_hi
           cd /tmp/aosp_hi
           git sparse-checkout set \
-            bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4 \
+            bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/3 \
             common/aidl/aidl_api/android.hardware.common/2 \
             common/fmq/aidl/aidl_api/android.hardware.common.fmq/1 \
             audio/aidl/aidl_api/android.hardware.audio.common/2
@@ -63,13 +63,13 @@ jobs:
             https://android.googlesource.com/platform/system/hardware/interfaces /tmp/aosp_shi
           cd /tmp/aosp_shi
           git sparse-checkout set media/aidl_api/android.media.audio.common.types/2
-          git clone --depth 1 --filter=blob:none --sparse --branch android-14.0.0_r67 \
+          git clone --depth 1 --filter=blob:none --sparse \
             https://android.googlesource.com/platform/frameworks/native /tmp/aosp_fn
           cd /tmp/aosp_fn
           git sparse-checkout set libs/binder/ndk/include_cpp libs/binder/ndk/include_ndk
           cd "$GITHUB_WORKSPACE"
 
-          I1=/tmp/aosp_hi/bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4
+          I1=/tmp/aosp_hi/bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/3
           I2=/tmp/aosp_hi/common/aidl/aidl_api/android.hardware.common/2
           I3=/tmp/aosp_hi/common/fmq/aidl/aidl_api/android.hardware.common.fmq/1
           I4=/tmp/aosp_hi/audio/aidl/aidl_api/android.hardware.audio.common/2

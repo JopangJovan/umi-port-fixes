@@ -16,6 +16,7 @@
 #include <cstring>
 #include <linux/futex.h>
 #include <mutex>
+#include <string>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
@@ -286,8 +287,32 @@ static int out_set_parameters(struct audio_stream *s, const char *kv) {
     }
     return 0;
 }
-static char *out_get_parameters(const struct audio_stream *, const char *) {
-    return strdup("");
+static char *out_get_parameters(const struct audio_stream *s, const char *keys) {
+    auto *o = reinterpret_cast<const UmiBtStreamOut *>(s);
+    if (!keys) return strdup("");
+    std::string out;
+    auto append = [&](const std::string &kv) {
+        if (!out.empty()) out.push_back(';');
+        out += kv;
+    };
+    if (strstr(keys, "sup_formats")) {
+        append("sup_formats=AUDIO_FORMAT_PCM_16_BIT");
+    }
+    if (strstr(keys, "sup_sampling_rates")) {
+        char buf[96];
+        if (o->sampleRate != 44100 && o->sampleRate != 48000 && o->sampleRate > 0) {
+            snprintf(buf, sizeof(buf), "sup_sampling_rates=%u|44100|48000", o->sampleRate);
+        } else {
+            snprintf(buf, sizeof(buf), "sup_sampling_rates=44100|48000");
+        }
+        append(buf);
+    }
+    if (strstr(keys, "sup_channels")) {
+        append("sup_channels=AUDIO_CHANNEL_OUT_STEREO");
+    }
+    __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-so",
+                        "out_get_parameters(%s) -> '%s'", keys, out.c_str());
+    return strdup(out.c_str());
 }
 static int out_add_effect(const struct audio_stream *, void *) { return 0; }
 static int out_remove_effect(const struct audio_stream *, void *) { return 0; }
@@ -298,6 +323,11 @@ static ssize_t out_write(struct audio_stream_out *s, const void *buffer, size_t 
     auto *o = reinterpret_cast<UmiBtStreamOut *>(s);
     std::lock_guard<std::mutex> lk(o->mu);
     if (!o->ensureSession()) {
+        static uint32_t noSessCount = 0;
+        if ((noSessCount++ % 100) == 0) {
+            __android_log_print(ANDROID_LOG_WARN, "umi-btaudio-so",
+                                "out_write: no active BT session yet (bytes=%zu)", bytes);
+        }
         // Sleep pacing time so AudioFlinger doesn't spin if BT disconnected
         size_t ch = (o->channelMask == AUDIO_CHANNEL_OUT_MONO) ? 1 : 2;
         uint32_t us = static_cast<uint32_t>((bytes * 1000000ULL) / (o->sampleRate * ch * 2));
@@ -342,6 +372,12 @@ static ssize_t out_write(struct audio_stream_out *s, const void *buffer, size_t 
 
     size_t ch = (o->channelMask == AUDIO_CHANNEL_OUT_MONO) ? 1 : 2;
     o->framesWritten += (bytes - remaining) / (ch * 2);
+    static uint32_t okWriteCount = 0;
+    if ((okWriteCount++ % 250) == 0) {
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-so",
+                            "out_write ok: bytes=%zu remaining=%zu totalFrames=%llu",
+                            bytes, remaining, static_cast<unsigned long long>(o->framesWritten));
+    }
     return static_cast<ssize_t>(bytes);
 }
 

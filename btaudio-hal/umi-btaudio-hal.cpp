@@ -29,6 +29,7 @@
 
 #include <android/binder_ibinder.h>
 #include <android/binder_status.h>
+#include <android/log.h>
 
 #include <atomic>
 #include <chrono>
@@ -309,6 +310,10 @@ class UmiBluetoothAudioProvider : public BnBluetoothAudioProvider {
             pcm.channelMode = ChannelMode::STEREO;
             pcm.dataIntervalUs = 20000;
         }
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-hal",
+                            "startSession type=%d sr=%d bits=%d ch=%d interval=%d",
+                            static_cast<int>(type_), pcm.sampleRateHz, pcm.bitsPerSample,
+                            static_cast<int>(pcm.channelMode), pcm.dataIntervalUs);
         if (!SessionManager::instance().startSession(hostIf, pcm, _aidl_return)) {
             return ScopedAStatus::fromExceptionCode(EX_SERVICE_SPECIFIC);
         }
@@ -316,16 +321,19 @@ class UmiBluetoothAudioProvider : public BnBluetoothAudioProvider {
     }
 
     ScopedAStatus endSession() override {
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-hal", "endSession type=%d", static_cast<int>(type_));
         SessionManager::instance().endSession();
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus streamStarted(BluetoothAudioStatus status) override {
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-hal", "streamStarted status=%d", static_cast<int>(status));
         SessionManager::instance().onStreamStarted(status);
         return ScopedAStatus::ok();
     }
 
     ScopedAStatus streamSuspended(BluetoothAudioStatus status) override {
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-hal", "streamSuspended status=%d", static_cast<int>(status));
         SessionManager::instance().onStreamSuspended(status);
         return ScopedAStatus::ok();
     }
@@ -365,6 +373,7 @@ class UmiBluetoothAudioProviderFactory : public BnBluetoothAudioProviderFactory 
     ScopedAStatus openProvider(
         SessionType sessionType,
         std::shared_ptr<IBluetoothAudioProvider> *_aidl_return) override {
+        __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-hal", "openProvider type=%d", static_cast<int>(sessionType));
         if (sessionType == SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH ||
             sessionType == SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
             sessionType == SessionType::HEARING_AID_SOFTWARE_ENCODING_DATAPATH) {

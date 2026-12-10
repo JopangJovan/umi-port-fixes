@@ -62,14 +62,15 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse --branch android-14.0.0_r67 \
             https://android.googlesource.com/platform/system/media /tmp/aosp_sm
           cd /tmp/aosp_sm
-          git sparse-checkout set audio/aidl/aidl_api/android.media.audio.common.types/2
+          git sparse-checkout set audio/aidl
           cd "$GITHUB_WORKSPACE"
 
           I1=/tmp/aosp_hi/bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4
           I2=/tmp/aosp_hi/common/aidl/aidl_api/android.hardware.common/2
           I3=/tmp/aosp_hi/common/fmq/aidl/aidl_api/android.hardware.common.fmq/1
           I4=/tmp/aosp_hi/audio/aidl/aidl_api/android.hardware.audio.common/2
-          I5=/tmp/aosp_sm/audio/aidl/aidl_api/android.media.audio.common.types/2
+          I5=$(dirname $(find /tmp/aosp_sm/audio/aidl -path '*/android/media/audio/common/AudioChannelLayout.aidl' | sort | head -n 1) | sed 's|/android/media/audio/common$||')
+          echo "Using I5=$I5"
 
           for f in $(find "$I1" "$I2" "$I3" "$I4" "$I5" -name '*.aidl' | sort); do
             "$AIDL" --lang=ndk --structured --stability=vintf --min_sdk_version=31 \

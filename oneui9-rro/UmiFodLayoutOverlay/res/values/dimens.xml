@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Lift lockscreen charging/indication text cleanly above umi optical FOD (top=178dp from bottom) -->
-    <dimen name="keyguard_indication_margin_bottom">192.0dp</dimen>
-    <dimen name="keyguard_default_indication_bottom_margin">192.0dp</dimen>
-    <dimen name="keyguard_indication_dls_default_bottom_margin">192.0dp</dimen>
-    <dimen name="keyguard_indication_margin_bottom_fingerprint_low">192.0dp</dimen>
-    <dimen name="keyguard_indication_margin_bottom_fingerprint_low_with_nowbar">192.0dp</dimen>
+    <!-- Lift lockscreen indication text cleanly above umi optical FOD (top=178dp from bottom) -->
+    <dimen name="keyguard_indication_margin_bottom">196.0dp</dimen>
+    <dimen name="keyguard_default_indication_bottom_margin">196.0dp</dimen>
+    <dimen name="keyguard_indication_dls_default_bottom_margin">196.0dp</dimen>
+    <dimen name="keyguard_indication_margin_bottom_fingerprint_low">196.0dp</dimen>
+    <dimen name="keyguard_indication_margin_bottom_fingerprint_low_with_nowbar">196.0dp</dimen>
 
-    <!-- Lift PIN pad cleanly above umi optical FOD -->
-    <dimen name="kg_pin_container_margin_bottom">120.0dp</dimen>
-    <dimen name="kg_pin_eca_margin_bottom">16.0dp</dimen>
+    <!-- Keep Now Bar lower away from FOD icon -->
+    <dimen name="now_bar_bottom_margin">0.0dp</dimen>
+
+    <!-- Lift & slightly compact PIN pad so it never overlaps umi optical FOD (178dp from bottom) -->
+    <dimen name="kg_pin_container_margin_bottom">195.0dp</dimen>
+    <dimen name="kg_pin_eca_margin_bottom">12.0dp</dimen>
+    <dimen name="num_pad_key_size_ratio">0.148</dimen>
+    <dimen name="num_pad_key_bottom_margin_ratio">0.015</dimen>
 </resources>

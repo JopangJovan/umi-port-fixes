@@ -1,0 +1,87 @@
+name: Build Umi Port HALs
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'vibrator-hal/**'
+      - 'btaudio-hal/**'
+      - '.github/workflows/build-hals.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build umi-vibrator-hal (aarch64)
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          mkdir -p out
+          "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
+            vibrator-hal/umi-vibrator-hal.cpp \
+            -lbinder_ndk -llog -pthread \
+            -o out/umi-vibrator-hal
+          "$STRIP" out/umi-vibrator-hal
+
+      - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          CXX32="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi31-clang++"
+          CXX64="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          mkdir -p out/lib/hw out/lib64/hw
+          "$CXX32" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
+            btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o out/lib/hw/audio.bluetooth.default.so
+          "$CXX64" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
+            btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o out/lib64/hw/audio.bluetooth.default.so
+          "$STRIP" out/lib/hw/audio.bluetooth.default.so out/lib64/hw/audio.bluetooth.default.so
+
+      - name: Fetch AOSP AIDL interfaces & build umi-btaudio-hal (aarch64)
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          AIDL=$(ls -1 "$ANDROID_SDK_ROOT"/build-tools/*/aidl | sort -V | tail -n 1)
+          echo "Using AIDL: $AIDL"
+
+          mkdir -p /tmp/aosp_aidl /tmp/aidl_gen/src /tmp/aidl_gen/inc
+          git clone --depth 1 --filter=blob:none --sparse --branch android-14.0.0_r67 \
+            https://android.googlesource.com/platform/hardware/interfaces /tmp/aosp_hi
+          cd /tmp/aosp_hi
+          git sparse-checkout set \
+            bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4 \
+            common/aidl/aidl_api/android.hardware.common/2 \
+            common/fmq/aidl/aidl_api/android.hardware.common.fmq/1 \
+            audio/aidl/aidl_api/android.hardware.audio.common/2
+          cd "$GITHUB_WORKSPACE"
+
+          I1=/tmp/aosp_hi/bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4
+          I2=/tmp/aosp_hi/common/aidl/aidl_api/android.hardware.common/2
+          I3=/tmp/aosp_hi/common/fmq/aidl/aidl_api/android.hardware.common.fmq/1
+          I4=/tmp/aosp_hi/audio/aidl/aidl_api/android.hardware.audio.common/2
+
+          for f in $(find "$I1" "$I2" "$I3" "$I4" -name '*.aidl' | sort); do
+            "$AIDL" --lang=ndk --structured --stability=vintf --min_sdk_version=31 \
+              -I"$I1" -I"$I2" -I"$I3" -I"$I4" \
+              -h /tmp/aidl_gen/inc -o /tmp/aidl_gen/src "$f"
+          done
+
+          GEN_SRCS=$(find /tmp/aidl_gen/src -name '*.cpp' | sort)
+          "$CXX" -O2 -std=c++17 -static-libstdc++ \
+            -I/tmp/aidl_gen/inc -Ibtaudio-hal \
+            btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
+            -lbinder_ndk -llog -pthread \
+            -o out/umi-btaudio-hal
+          "$STRIP" out/umi-btaudio-hal
+          ls -lh out/ out/lib/hw/ out/lib64/hw/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umi-port-hals
+          path: out/

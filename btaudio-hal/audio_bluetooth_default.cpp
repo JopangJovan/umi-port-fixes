@@ -7,6 +7,7 @@
 
 #include "btaudio_ipc.h"
 
+#include <android/log.h>
 #include <atomic>
 #include <cerrno>
 #include <cstdint>
@@ -52,14 +53,14 @@ struct hw_module_t {
     const char *author;
     struct hw_module_methods_t *methods;
     void *dso;
-    uint64_t reserved[32 - 7];
+    uintptr_t reserved[32 - 7];
 };
 
 struct hw_device_t {
     uint32_t tag;
     uint32_t version;
     struct hw_module_t *module;
-    uint64_t reserved[12];
+    uintptr_t reserved[12];
     int (*close)(struct hw_device_t *device);
 };
 
@@ -67,7 +68,7 @@ struct audio_config {
     uint32_t sample_rate;
     uint32_t channel_mask;
     uint32_t format;
-    uint8_t offload_info[64];
+    alignas(8) uint8_t offload_info[64];
     size_t frame_count;
 };
 
@@ -357,6 +358,9 @@ static int out_get_presentation_position(const struct audio_stream_out *s,
     return 0;
 }
 
+static uint32_t adev_get_supported_devices(const struct audio_hw_device *) {
+    return 0x80u | 0x100u | 0x200u; // A2DP | A2DP_HEADPHONES | A2DP_SPEAKER
+}
 static int adev_init_check(const struct audio_hw_device *) { return 0; }
 static int adev_set_voice_volume(struct audio_hw_device *, float) { return -ENOSYS; }
 static int adev_set_master_volume(struct audio_hw_device *, float) { return -ENOSYS; }
@@ -406,6 +410,8 @@ static int adev_open_output_stream(struct audio_hw_device *, int, uint32_t, uint
         config->channel_mask = o->channelMask;
         config->format = AUDIO_FORMAT_PCM_16_BIT;
     }
+    __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-so",
+                        "open_output_stream sr=%u ch=0x%x", o->sampleRate, o->channelMask);
     *stream_out = &o->stream;
     return 0;
 }
@@ -436,6 +442,7 @@ static int adev_open(const struct hw_module_t *module, const char *, struct hw_d
     dev->common.version = AUDIO_DEVICE_API_VERSION_2_0;
     dev->common.module = const_cast<struct hw_module_t *>(module);
     dev->common.close = adev_close;
+    dev->get_supported_devices = adev_get_supported_devices;
     dev->init_check = adev_init_check;
     dev->set_voice_volume = adev_set_voice_volume;
     dev->set_master_volume = adev_set_master_volume;
@@ -450,6 +457,7 @@ static int adev_open(const struct hw_module_t *module, const char *, struct hw_d
     dev->open_input_stream = adev_open_input_stream;
     dev->close_input_stream = adev_close_input_stream;
     dev->dump = adev_dump;
+    __android_log_print(ANDROID_LOG_INFO, "umi-btaudio-so", "adev_open ok (sizeof hw_device_t=%zu)", sizeof(struct hw_device_t));
     *device = &dev->common;
     return 0;
 }

@@ -1,0 +1,7 @@
+apkFileName: UmiFodLayoutOverlay.apk
+usesFramework:
+  ids:
+  - 1
+sdkInfo:
+  minSdkVersion: 31
+  targetSdkVersion: 35

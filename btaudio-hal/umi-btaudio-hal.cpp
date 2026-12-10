@@ -366,6 +366,7 @@ class UmiBluetoothAudioProviderFactory : public BnBluetoothAudioProviderFactory 
         SessionType sessionType,
         std::shared_ptr<IBluetoothAudioProvider> *_aidl_return) override {
         if (sessionType == SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH ||
+            sessionType == SessionType::A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH ||
             sessionType == SessionType::HEARING_AID_SOFTWARE_ENCODING_DATAPATH) {
             *_aidl_return = ndk::SharedRefBase::make<UmiBluetoothAudioProvider>(sessionType);
             return ScopedAStatus::ok();

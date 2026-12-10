@@ -63,6 +63,10 @@ jobs:
             https://android.googlesource.com/platform/system/hardware/interfaces /tmp/aosp_shi
           cd /tmp/aosp_shi
           git sparse-checkout set media/aidl_api/android.media.audio.common.types/2
+          git clone --depth 1 --filter=blob:none --sparse --branch android-14.0.0_r67 \
+            https://android.googlesource.com/platform/frameworks/native /tmp/aosp_fn
+          cd /tmp/aosp_fn
+          git sparse-checkout set libs/binder/ndk/include_cpp libs/binder/ndk/include_ndk
           cd "$GITHUB_WORKSPACE"
 
           I1=/tmp/aosp_hi/bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/4
@@ -80,7 +84,7 @@ jobs:
 
           GEN_SRCS=$(find /tmp/aidl_gen/src -name '*.cpp' | sort)
           "$CXX" -O2 -std=c++17 -static-libstdc++ \
-            -I/tmp/aidl_gen/inc -Ibtaudio-hal \
+            -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Ibtaudio-hal \
             btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
             -lbinder_ndk -llog -pthread \
             -o out/umi-btaudio-hal

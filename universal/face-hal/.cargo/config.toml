@@ -1,0 +1,6 @@
+[target.aarch64-linux-android]
+linker = "/Users/jopvan/umi-face-hal/sysroot/linker.sh"
+rustflags = [
+    "-C", "link-arg=-e_start",
+    "-C", "link-arg=-Wl,--export-dynamic",
+]

@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'universal/**'
+      - 'oneui/vibrator-hal/**'
+      - 'oneui/btaudio-hal/**'
       - 'oneui/sensors-lift-hal/**'
       - 'coloros/umi-raise-wake/**'
       - '.github/workflows/build-hals.yml'
@@ -24,10 +26,10 @@ jobs:
           mkdir -p build_out/universal build_out/oneui build_out/coloros
 
           "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
-            universal/vibrator-hal/umi-vibrator-hal.cpp \
+            oneui/vibrator-hal/umi-vibrator-hal.cpp \
             -lbinder_ndk -llog -pthread \
-            -o build_out/universal/umi-vibrator-hal
-          "$STRIP" build_out/universal/umi-vibrator-hal
+            -o build_out/oneui/umi-vibrator-hal
+          "$STRIP" build_out/oneui/umi-vibrator-hal
 
           "$CC" -O2 -Wall -Wextra \
             universal/fod-bridge/umi-fod-bridge.c \
@@ -59,14 +61,14 @@ jobs:
           CXX32="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi31-clang++"
           CXX64="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p build_out/universal/lib/hw build_out/universal/lib64/hw
+          mkdir -p build_out/oneui/lib/hw build_out/oneui/lib64/hw
           "$CXX32" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
-            universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o build_out/universal/lib/hw/audio.bluetooth.default.so
+            oneui/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o build_out/oneui/lib/hw/audio.bluetooth.default.so
           "$CXX64" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
-            universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o build_out/universal/lib64/hw/audio.bluetooth.default.so
-          "$STRIP" build_out/universal/lib/hw/audio.bluetooth.default.so build_out/universal/lib64/hw/audio.bluetooth.default.so
+            oneui/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o build_out/oneui/lib64/hw/audio.bluetooth.default.so
+          "$STRIP" build_out/oneui/lib/hw/audio.bluetooth.default.so build_out/oneui/lib64/hw/audio.bluetooth.default.so
 
       - name: Fetch AOSP AIDL interfaces & build umi-btaudio-hal (aarch64)
         run: |
@@ -109,11 +111,11 @@ jobs:
 
           GEN_SRCS=$(find /tmp/aidl_gen/src -name '*.cpp' | sort)
           "$CXX" -O2 -std=c++17 -static-libstdc++ \
-            -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Iuniversal/btaudio-hal \
-            universal/btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
+            -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Ioneui/btaudio-hal \
+            oneui/btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
             -lbinder_ndk -llog -pthread \
-            -o build_out/universal/umi-btaudio-hal
-          "$STRIP" build_out/universal/umi-btaudio-hal
+            -o build_out/oneui/umi-btaudio-hal
+          "$STRIP" build_out/oneui/umi-btaudio-hal
           ls -lh build_out/universal/ build_out/oneui/ build_out/coloros/
 
       - uses: actions/upload-artifact@v4

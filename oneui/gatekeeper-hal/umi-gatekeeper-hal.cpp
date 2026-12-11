@@ -18,6 +18,7 @@
 #include <android/log.h>
 
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <endian.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -405,16 +406,35 @@ class UmiGatekeeper : public aidl::android::hardware::gatekeeper::BnGatekeeper {
 
 } // namespace
 
+// Platform libbinder_ndk.so symbols resolved dynamically (not in NDK stub .so)
+extern "C" void AParcel_markSensitive(const AParcel *parcel) {
+    using fn_t = void (*)(const AParcel *);
+    static fn_t fn = reinterpret_cast<fn_t>(dlsym(RTLD_DEFAULT, "AParcel_markSensitive"));
+    if (fn) fn(parcel);
+}
+
 int main() {
-    ABinderProcess_setThreadPoolMaxThreadCount(4);
+    using setPool_t = bool (*)(uint32_t);
+    using addSvc_t = binder_status_t (*)(AIBinder *, const char *);
+    using joinPool_t = void (*)();
+    void *lib = dlopen("libbinder_ndk.so", RTLD_NOW);
+    auto setPool = reinterpret_cast<setPool_t>(dlsym(lib ? lib : RTLD_DEFAULT, "ABinderProcess_setThreadPoolMaxThreadCount"));
+    auto addSvc = reinterpret_cast<addSvc_t>(dlsym(lib ? lib : RTLD_DEFAULT, "AServiceManager_addService"));
+    auto joinPool = reinterpret_cast<joinPool_t>(dlsym(lib ? lib : RTLD_DEFAULT, "ABinderProcess_joinThreadPool"));
+    if (!setPool || !addSvc || !joinPool) {
+        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "missing libbinder_ndk platform symbols");
+        return 1;
+    }
+
+    setPool(4);
     auto gk = ndk::SharedRefBase::make<UmiGatekeeper>();
     const char *instance = "android.hardware.gatekeeper.IGatekeeper/default";
-    binder_status_t st = AServiceManager_addService(gk->asBinder().get(), instance);
+    binder_status_t st = addSvc(gk->asBinder().get(), instance);
     if (st != STATUS_OK) {
         __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "addService(%s) failed: %d", instance, st);
         return 1;
     }
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "registered %s", instance);
-    ABinderProcess_joinThreadPool();
+    joinPool();
     return 0;
 }

@@ -67,7 +67,7 @@ jobs:
           mkdir -p /tmp/cxx_override
           sed 's/__ndk1/__1/g' "$NDK_SYS/usr/include/c++/v1/__config_site" > /tmp/cxx_override/__config_site
 
-          "$CXX" -O2 -std=c++17 -fno-exceptions -Wall -Wextra -Wno-deprecated-copy -Wno-invalid-specialization \
+          "$CXX" -O2 -std=c++17 -fno-exceptions -fno-rtti -Wall -Wextra -Wno-deprecated-copy -Wno-invalid-specialization \
             -isystem /tmp/cxx_override \
             -D__ANDROID_VNDK__ \
             -I/tmp/aosp_av/media/codec2/core/include \

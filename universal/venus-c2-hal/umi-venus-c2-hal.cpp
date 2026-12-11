@@ -1080,11 +1080,24 @@ public:
     c2_status_t query_sm(const std::vector<C2Param*>& stackParams,
                          const std::vector<C2Param::Index>& heapParamIndices,
                          std::vector<std::unique_ptr<C2Param>>* const heapParams) const override {
-        for (C2Param* p : stackParams) {
-            if (p) p->invalidate();
-        }
         if (heapParams) heapParams->clear();
-        return (stackParams.empty() && heapParamIndices.empty()) ? C2_OK : C2_BAD_INDEX;
+        bool anyHandled = false;
+        bool anyFailed = !heapParamIndices.empty();
+        for (C2Param* p : stackParams) {
+            if (!p) continue;
+            if (p->type() == C2StoreIonUsageInfo::PARAM_TYPE) {
+                auto* ion = static_cast<C2StoreIonUsageInfo*>(p);
+                ion->heapMask = 1u;
+                ion->allocFlags = 0u;
+                ion->minAlignment = 0u;
+                anyHandled = true;
+            } else {
+                p->invalidate();
+                anyFailed = true;
+            }
+        }
+        if (anyFailed) return anyHandled ? C2_BAD_INDEX : C2_BAD_INDEX;
+        return C2_OK;
     }
 
     c2_status_t config_sm(const std::vector<C2Param*>& params,

@@ -33,8 +33,8 @@ jobs:
             -pthread \
             -o out/umi-fod-bridge
           "$STRIP" out/umi-fod-bridge
-          "$CXX" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
-            sensors-lift-hal/sensors_samsung_lift.cpp \
+          "$CC" -O2 -fPIC -shared -Wall -Wextra \
+            sensors-lift-hal/sensors_samsung_lift.c \
             -llog \
             -o out/sensors.samsung_lift.so
           "$STRIP" out/sensors.samsung_lift.so

@@ -18,17 +18,15 @@
 
 #define LOG_TAG "sensors.samsung_lift"
 
-#define HARDWARE_MODULE_TAG  0x48574D54 // 'HWMT'
-#define HARDWARE_DEVICE_TAG  0x48574454 // 'HWDT'
+#define HARDWARE_MODULE_TAG  0x48574D54 /* 'HWMT' */
+#define HARDWARE_DEVICE_TAG  0x48574454 /* 'HWDT' */
 #define SENSORS_MODULE_API_VERSION_0_1  0x0100
 #define SENSORS_DEVICE_API_VERSION_1_3  0x0103
 
 #define SENSOR_FLAG_WAKE_UP        (1U << 0)
 #define SENSOR_FLAG_ONE_SHOT_MODE  (2U << 1)
 
-#define SAMSUNG_TYPE_PICK_UP_GESTURE 0x10036  // 65590
-
-extern "C" {
+#define SAMSUNG_TYPE_PICK_UP_GESTURE 0x10036 /* 65590 */
 
 struct hw_module_t;
 struct hw_device_t;
@@ -133,30 +131,36 @@ static const struct sensor_t kSensors[] = {
         .requiredPermission = "",
         .maxDelay = 0,
         .flags = SENSOR_FLAG_WAKE_UP | SENSOR_FLAG_ONE_SHOT_MODE,
-        .reserved = { nullptr, nullptr },
+        .reserved = { NULL, NULL },
     },
 };
 
-static int lift_activate(struct sensors_poll_device_1_t *, int, int) {
+static int lift_activate(struct sensors_poll_device_1_t *dev, int handle, int enabled) {
+    (void)dev; (void)handle; (void)enabled;
     return 0;
 }
 
-static int lift_set_delay(struct sensors_poll_device_1_t *, int, int64_t) {
+static int lift_set_delay(struct sensors_poll_device_1_t *dev, int handle, int64_t ns) {
+    (void)dev; (void)handle; (void)ns;
     return 0;
 }
 
-static int lift_batch(struct sensors_poll_device_1_t *, int, int, int64_t, int64_t) {
+static int lift_batch(struct sensors_poll_device_1_t *dev, int handle, int flags,
+                      int64_t sampling_period_ns, int64_t max_report_latency_ns) {
+    (void)dev; (void)handle; (void)flags; (void)sampling_period_ns; (void)max_report_latency_ns;
     return 0;
 }
 
-static int lift_flush(struct sensors_poll_device_1_t *, int) {
+static int lift_flush(struct sensors_poll_device_1_t *dev, int handle) {
+    (void)dev; (void)handle;
     return -EINVAL;
 }
 
-static int lift_poll(struct sensors_poll_device_1_t *dev, struct sensors_event_t *, int) {
-    auto *ld = reinterpret_cast<struct lift_device_t *>(dev);
+static int lift_poll(struct sensors_poll_device_1_t *dev, struct sensors_event_t *data, int count) {
+    (void)data; (void)count;
+    struct lift_device_t *ld = (struct lift_device_t *)dev;
     struct pollfd pfd = { ld->pipe_fd[0], POLLIN, 0 };
-    while (true) {
+    for (;;) {
         int rc = poll(&pfd, 1, -1);
         if (rc < 0) {
             if (errno == EINTR) continue;
@@ -169,7 +173,7 @@ static int lift_poll(struct sensors_poll_device_1_t *dev, struct sensors_event_t
 }
 
 static int lift_close(struct hw_device_t *device) {
-    auto *ld = reinterpret_cast<struct lift_device_t *>(device);
+    struct lift_device_t *ld = (struct lift_device_t *)device;
     if (ld) {
         if (ld->pipe_fd[1] >= 0) close(ld->pipe_fd[1]);
         if (ld->pipe_fd[0] >= 0) close(ld->pipe_fd[0]);
@@ -178,8 +182,9 @@ static int lift_close(struct hw_device_t *device) {
     return 0;
 }
 
-static int lift_open(const struct hw_module_t *module, const char *, struct hw_device_t **device) {
-    auto *ld = static_cast<struct lift_device_t *>(calloc(1, sizeof(*ld)));
+static int lift_open(const struct hw_module_t *module, const char *id, struct hw_device_t **device) {
+    (void)id;
+    struct lift_device_t *ld = (struct lift_device_t *)calloc(1, sizeof(*ld));
     if (!ld) return -ENOMEM;
     if (pipe(ld->pipe_fd) != 0) {
         free(ld);
@@ -187,7 +192,7 @@ static int lift_open(const struct hw_module_t *module, const char *, struct hw_d
     }
     ld->dev.common.tag = HARDWARE_DEVICE_TAG;
     ld->dev.common.version = SENSORS_DEVICE_API_VERSION_1_3;
-    ld->dev.common.module = const_cast<struct hw_module_t *>(module);
+    ld->dev.common.module = (struct hw_module_t *)module;
     ld->dev.common.close = lift_close;
     ld->dev.activate = lift_activate;
     ld->dev.setDelay = lift_set_delay;
@@ -199,7 +204,8 @@ static int lift_open(const struct hw_module_t *module, const char *, struct hw_d
     return 0;
 }
 
-static int lift_get_sensors_list(struct sensors_module_t *, struct sensor_t const **list) {
+static int lift_get_sensors_list(struct sensors_module_t *module, struct sensor_t const **list) {
+    (void)module;
     *list = kSensors;
     return 1;
 }
@@ -221,11 +227,9 @@ struct sensors_module_t HMI __attribute__((visibility("default"))) = {
         .name = "Umi Samsung Lift-to-Wake Virtual Sensor Sub-HAL",
         .author = "umi-port-fixes",
         .methods = &kModuleMethods,
-        .dso = nullptr,
+        .dso = NULL,
         .reserved = { 0 },
     },
     .get_sensors_list = lift_get_sensors_list,
     .set_operation_mode = lift_set_operation_mode,
 };
-
-} // extern "C"

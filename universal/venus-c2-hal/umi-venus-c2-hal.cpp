@@ -45,6 +45,26 @@
 
 namespace {
 
+using android::C2PlatformAllocatorStore;
+using android::GetCodec2BlockPool;
+
+template <typename T>
+static std::shared_ptr<T> AllocSharedString(const char* str) {
+    size_t len = strlen(str) + 1;
+    std::shared_ptr<T> ret = T::AllocShared(len);
+    if (ret) memcpy(ret->m.value, str, len);
+    return ret;
+}
+
+template <typename T>
+struct SimpleSetter {
+    static C2R NoOp(bool mayBlock, C2InterfaceHelper::C2P<T>& me) {
+        (void)mayBlock;
+        (void)me;
+        return C2R::Ok();
+    }
+};
+
 constexpr uint32_t kHalPixelFormatYCbCr420_888 = 0x23;
 constexpr uint32_t kHalPixelFormatImplDefined = 0x22;
 constexpr uint32_t kHalPixelFormatYV12 = 0x32315659;
@@ -235,14 +255,14 @@ public:
             DefineParam(mFrameRate, C2_PARAMKEY_FRAME_RATE)
                 .withDefault(new C2StreamFrameRateInfo::output(0u, 30.f))
                 .withFields({C2F(mFrameRate, value).inRange(1.f, 120.f)})
-                .withSetter(Setter<decltype(*mFrameRate)>::StrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamFrameRateInfo::output>::NoOp)
                 .build());
 
         addParameter(
             DefineParam(mBitrate, C2_PARAMKEY_BITRATE)
                 .withDefault(new C2StreamBitrateInfo::output(0u, 16000000))
                 .withFields({C2F(mBitrate, value).inRange(64000, 120000000)})
-                .withSetter(Setter<decltype(*mBitrate)>::NonStrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamBitrateInfo::output>::NoOp)
                 .build());
 
         addParameter(
@@ -252,21 +272,21 @@ public:
                     C2Config::BITRATE_CONST,
                     C2Config::BITRATE_VARIABLE,
                 })})
-                .withSetter(Setter<decltype(*mBitrateMode)>::NonStrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamBitrateModeTuning::output>::NoOp)
                 .build());
 
         addParameter(
             DefineParam(mSyncFramePeriod, C2_PARAMKEY_SYNC_FRAME_INTERVAL)
                 .withDefault(new C2StreamSyncFrameIntervalTuning::output(0u, 1000000))
                 .withFields({C2F(mSyncFramePeriod, value).any()})
-                .withSetter(Setter<decltype(*mSyncFramePeriod)>::StrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamSyncFrameIntervalTuning::output>::NoOp)
                 .build());
 
         addParameter(
             DefineParam(mRequestSync, C2_PARAMKEY_REQUEST_SYNC_FRAME)
                 .withDefault(new C2StreamRequestSyncFrameTuning::output(0u, C2_FALSE))
                 .withFields({C2F(mRequestSync, value).oneOf({C2_FALSE, C2_TRUE})})
-                .withSetter(Setter<decltype(*mRequestSync)>::NonStrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamRequestSyncFrameTuning::output>::NoOp)
                 .build());
 
         if (isHevc) {
@@ -336,7 +356,7 @@ public:
                     kHalPixelFormatImplDefined,
                     kHalPixelFormatYV12,
                 })})
-                .withSetter(Setter<decltype(*mPixelFormat)>::NonStrictValueWithNoDeps)
+                .withSetter(SimpleSetter<C2StreamPixelFormatInfo::input>::NoOp)
                 .build());
 
         C2Allocator::id_t inputAllocators[] = {C2PlatformAllocatorStore::GRALLOC};
@@ -348,7 +368,7 @@ public:
                 .withDefault(C2PortAllocatorsTuning::input::AllocShared(inputAllocators))
                 .withFields({C2F(mInputAllocators, m.values[0]).any(),
                              C2F(mInputAllocators, m.values).inRange(0, 1)})
-                .withSetter(Setter<C2PortAllocatorsTuning::input>::NonStrictValuesWithNoDeps)
+                .withSetter(SimpleSetter<C2PortAllocatorsTuning::input>::NoOp)
                 .build());
 
         addParameter(
@@ -356,7 +376,7 @@ public:
                 .withDefault(C2PortAllocatorsTuning::output::AllocShared(outputAllocators))
                 .withFields({C2F(mOutputAllocators, m.values[0]).any(),
                              C2F(mOutputAllocators, m.values).inRange(0, 1)})
-                .withSetter(Setter<C2PortAllocatorsTuning::output>::NonStrictValuesWithNoDeps)
+                .withSetter(SimpleSetter<C2PortAllocatorsTuning::output>::NoOp)
                 .build());
 
         addParameter(
@@ -364,7 +384,7 @@ public:
                 .withDefault(C2PortBlockPoolsTuning::output::AllocShared(outputPoolIds))
                 .withFields({C2F(mOutputPoolIds, m.values[0]).any(),
                              C2F(mOutputPoolIds, m.values).inRange(0, 1)})
-                .withSetter(Setter<C2PortBlockPoolsTuning::output>::NonStrictValuesWithNoDeps)
+                .withSetter(SimpleSetter<C2PortBlockPoolsTuning::output>::NoOp)
                 .build());
 
         addParameter(

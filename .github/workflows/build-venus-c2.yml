@@ -62,7 +62,7 @@ jobs:
             echo "" | "$CC" -x c -shared -Wl,-soname,"$lib" -o "/tmp/stubs/$lib" -
           done
 
-          "$CXX" -O2 -std=c++17 -Wall -Wextra -Wno-deprecated-copy \
+          "$CXX" -O2 -std=c++17 -Wall -Wextra -Wno-deprecated-copy -Wno-invalid-specialization \
             -D_LIBCPP_ABI_NAMESPACE=__1 \
             -D__ANDROID_VNDK__ \
             -I/tmp/aosp_av/media/codec2/core/include \

@@ -41,6 +41,14 @@ jobs:
           git -C /tmp/aosp_native sparse-checkout set \
             libs/nativewindow/include libs/arect/include
 
+          git clone --depth 1 --filter=blob:none --sparse --branch android-11.0.0_r48 \
+            https://android.googlesource.com/platform/hardware/libhardware /tmp/aosp_hw
+          git -C /tmp/aosp_hw sparse-checkout set include
+
+          git clone --depth 1 --filter=blob:none --sparse --branch android-11.0.0_r48 \
+            https://android.googlesource.com/platform/system/media /tmp/aosp_media
+          git -C /tmp/aosp_media sparse-checkout set camera/include audio/include
+
           # Create empty stub shared libraries with exact SONAMEs for DT_NEEDED
           mkdir -p /tmp/stubs dist
           for lib in \
@@ -54,7 +62,7 @@ jobs:
             echo "" | "$CC" -x c -shared -Wl,-soname,"$lib" -o "/tmp/stubs/$lib" -
           done
 
-          "$CXX" -O2 -std=c++17 -Wall -Wextra \
+          "$CXX" -O2 -std=c++17 -Wall -Wextra -Wno-deprecated-copy \
             -D_LIBCPP_ABI_NAMESPACE=__1 \
             -D__ANDROID_VNDK__ \
             -I/tmp/aosp_av/media/codec2/core/include \
@@ -65,6 +73,8 @@ jobs:
             -I/tmp/aosp_core/libsystem/include \
             -I/tmp/aosp_native/libs/nativewindow/include \
             -I/tmp/aosp_native/libs/arect/include \
+            -I/tmp/aosp_hw/include \
+            -I/tmp/aosp_media/audio/include \
             universal/venus-c2-hal/umi-venus-c2-hal.cpp \
             -nodefaultlibs \
             -L/tmp/stubs \

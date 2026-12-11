@@ -360,7 +360,7 @@ public:
                 .build());
 
         C2Allocator::id_t inputAllocators[] = {C2PlatformAllocatorStore::GRALLOC};
-        C2Allocator::id_t outputAllocators[] = {C2PlatformAllocatorStore::BLOB};
+        C2Allocator::id_t outputAllocators[] = {C2AllocatorStore::DEFAULT_LINEAR};
         C2BlockPool::local_id_t outputPoolIds[] = {C2BlockPool::BASIC_LINEAR};
 
         addParameter(
@@ -790,6 +790,7 @@ private:
             mFd = -1;
         }
         mBlockPool.reset();
+        mVerifiedPool = false;
     }
 
     void processWork(std::unique_ptr<C2Work> work) {
@@ -855,6 +856,20 @@ private:
                 deliverWork(std::move(work));
                 return;
             }
+        }
+        // Verify pool can allocate; if ION/BLOB pool fails on ACK 6.18, switch to DEFAULT_LINEAR (ashmem)
+        if (!mVerifiedPool) {
+            std::shared_ptr<C2LinearBlock> probe;
+            C2MemoryUsage usage = {C2MemoryUsage::CPU_READ, C2MemoryUsage::CPU_WRITE};
+            if (mBlockPool->fetchLinearBlock(4096, usage, &probe) != C2_OK || !probe) {
+                std::shared_ptr<C2AllocatorStore> store = android::GetCodec2PlatformAllocatorStore();
+                std::shared_ptr<C2Allocator> alloc;
+                if (store && store->fetchAllocator(C2AllocatorStore::DEFAULT_LINEAR, &alloc) == C2_OK && alloc) {
+                    mBlockPool = std::make_shared<C2BasicLinearBlockPool>(alloc);
+                    ALOGI("Switched output pool to DEFAULT_LINEAR (ashmem/dmabuf)");
+                }
+            }
+            mVerifiedPool = true;
         }
 
         // Get an available V4L2 OUTPUT buffer
@@ -1035,6 +1050,7 @@ private:
     uint32_t mNextOutIdx = 0;
     uint32_t mInFlightOut = 0;
     bool mSentCsd = false;
+    bool mVerifiedPool = false;
     std::shared_ptr<C2BlockPool> mBlockPool;
 };
 

@@ -391,7 +391,7 @@ public:
             DefineParam(mColorAspects, C2_PARAMKEY_COLOR_ASPECTS)
                 .withDefault(new C2StreamColorAspectsInfo::input(
                     0u, C2Color::RANGE_LIMITED, C2Color::PRIMARIES_BT709,
-                    C2Color::TRANSFER_SDR, C2Color::MATRIX_BT709))
+                    C2Color::TRANSFER_170M, C2Color::MATRIX_BT709))
                 .withFields({
                     C2F(mColorAspects, range).inRange(C2Color::RANGE_UNSPECIFIED, C2Color::RANGE_OTHER),
                     C2F(mColorAspects, primaries).inRange(C2Color::PRIMARIES_UNSPECIFIED, C2Color::PRIMARIES_OTHER),
@@ -405,7 +405,7 @@ public:
             DefineParam(mCodedColorAspects, C2_PARAMKEY_VUI_COLOR_ASPECTS)
                 .withDefault(new C2StreamColorAspectsInfo::output(
                     0u, C2Color::RANGE_LIMITED, C2Color::PRIMARIES_BT709,
-                    C2Color::TRANSFER_SDR, C2Color::MATRIX_BT709))
+                    C2Color::TRANSFER_170M, C2Color::MATRIX_BT709))
                 .withFields({
                     C2F(mCodedColorAspects, range).inRange(C2Color::RANGE_UNSPECIFIED, C2Color::RANGE_OTHER),
                     C2F(mCodedColorAspects, primaries).inRange(C2Color::PRIMARIES_UNSPECIFIED, C2Color::PRIMARIES_OTHER),
@@ -1072,7 +1072,7 @@ public:
         return C2_OK;
     }
 
-    std::vector<std::shared_ptr<const C2Component::Traits>> listComponents() const override {
+    std::vector<std::shared_ptr<const C2Component::Traits>> listComponents() override {
         return mTraits;
     }
 

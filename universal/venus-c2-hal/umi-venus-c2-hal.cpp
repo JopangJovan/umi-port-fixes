@@ -1133,6 +1133,11 @@ void _ZN7android8hardware5media2c24V1_05utils14ComponentStoreC1ERKNSt3__110share
     void* self, const std::shared_ptr<C2ComponentStore>& store);
 int32_t _ZN7android8hardware5media2c24V1_015IComponentStore17registerAsServiceERKNSt3__112basic_stringIcNS5_11char_traitsIcEENS5_9allocatorIcEEEE(
     void* self, const std::string& serviceName);
+// Android 11 vendor libc++.so predates LLVM 17's __libcpp_verbose_abort
+void _ZNSt3__122__libcpp_verbose_abortEPKcz(const char* fmt, ...) {
+    (void)fmt;
+    abort();
+}
 }
 
 int main() {

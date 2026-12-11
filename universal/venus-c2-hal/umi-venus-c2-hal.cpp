@@ -1103,7 +1103,18 @@ public:
     c2_status_t config_sm(const std::vector<C2Param*>& params,
                           std::vector<std::unique_ptr<C2SettingResult>>* const failures) override {
         if (failures) failures->clear();
-        return params.empty() ? C2_OK : C2_BAD_INDEX;
+        for (C2Param* p : params) {
+            if (!p) continue;
+            if (p->type() == C2StoreIonUsageInfo::PARAM_TYPE) {
+                auto* ion = static_cast<C2StoreIonUsageInfo*>(p);
+                ion->heapMask = 1u;
+                ion->allocFlags = 0u;
+                ion->minAlignment = 0u;
+            } else {
+                return C2_BAD_INDEX;
+            }
+        }
+        return C2_OK;
     }
 
     std::shared_ptr<C2ParamReflector> getParamReflector() const override {

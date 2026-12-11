@@ -76,7 +76,7 @@ struct sensor_t {
     uint32_t fifoMaxEventCount;
     const char *stringType;
     const char *requiredPermission;
-    int32_t maxDelay;
+    long maxDelay;
     uint32_t flags;
     void *reserved[2];
 };

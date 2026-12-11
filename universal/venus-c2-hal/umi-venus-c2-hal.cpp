@@ -13,7 +13,6 @@
 #define LOG_TAG "UmiVenusC2"
 
 #include <C2Buffer.h>
-#include <C2BufferPriv.h>
 #include <C2Component.h>
 #include <C2Config.h>
 #include <C2PlatformSupport.h>

@@ -1254,6 +1254,7 @@ int main() {
     _ZN7android8hardware22configureRpcThreadpoolEmb(8, true);
 
     static std::shared_ptr<C2ComponentStore> store = std::make_shared<VenusC2Store>();
+    android::SetPreferredCodec2ComponentStore(store);
     // Allocate ample storage for utils::ComponentStore (actual size ~300 bytes)
     void* svcMem = calloc(1, 4096);
     if (!svcMem) {

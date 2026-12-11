@@ -7,6 +7,7 @@ on:
       - 'universal/**'
       - 'oneui/vibrator-hal/**'
       - 'oneui/btaudio-hal/**'
+      - 'oneui/gatekeeper-hal/**'
       - 'oneui/sensors-lift-hal/**'
       - 'coloros/umi-raise-wake/**'
       - '.github/workflows/build-hals.yml'
@@ -84,6 +85,7 @@ jobs:
           cd /tmp/aosp_hi
           git sparse-checkout set \
             bluetooth/audio/aidl/aidl_api/android.hardware.bluetooth.audio/3 \
+            gatekeeper/aidl/aidl_api/android.hardware.gatekeeper/1 \
             common/aidl/aidl_api/android.hardware.common/2 \
             common/fmq/aidl/aidl_api/android.hardware.common.fmq/1 \
             audio/aidl/aidl_api/android.hardware.audio.common/2
@@ -116,6 +118,21 @@ jobs:
             -lbinder_ndk -llog -pthread \
             -o build_out/oneui/umi-btaudio-hal
           "$STRIP" build_out/oneui/umi-btaudio-hal
+
+          mkdir -p /tmp/gk_gen/src /tmp/gk_gen/inc
+          IGK=/tmp/aosp_hi/gatekeeper/aidl/aidl_api/android.hardware.gatekeeper/1
+          for f in $(find "$IGK" -name '*.aidl' | sort); do
+            "$AIDL" --lang=ndk --structured --stability=vintf --min_sdk_version=31 \
+              -I"$IGK" \
+              --header_out=/tmp/gk_gen/inc --out=/tmp/gk_gen/src "$f"
+          done
+          GK_SRCS=$(find /tmp/gk_gen/src -name '*.cpp' | sort)
+          "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
+            -I/tmp/gk_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp \
+            oneui/gatekeeper-hal/umi-gatekeeper-hal.cpp $GK_SRCS \
+            -lbinder_ndk -llog -pthread \
+            -o build_out/oneui/umi-gatekeeper-hal
+          "$STRIP" build_out/oneui/umi-gatekeeper-hal
           ls -lh build_out/universal/ build_out/oneui/ build_out/coloros/
 
       - uses: actions/upload-artifact@v4

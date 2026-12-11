@@ -1163,6 +1163,59 @@ int ion_close(int fd) {
 __attribute__((visibility("default")))
 int ion_is_legacy(int fd) {
     (void)fd;
+    return 1; // Legacy ION path skips heap_query and calls ion_alloc/ion_share/ion_free directly
+}
+__attribute__((visibility("default")))
+int ion_alloc(int fd, size_t len, size_t align, unsigned int heap_mask,
+              unsigned int flags, int* handle) {
+    (void)align; (void)heap_mask; (void)flags;
+    if (!handle) return -EINVAL;
+    struct umi_dma_heap_alloc_data data = {};
+    data.len = (len + 4095ULL) & ~4095ULL;
+    data.fd_flags = O_RDWR | O_CLOEXEC;
+    if (ioctl(fd, UMI_DMA_HEAP_IOCTL_ALLOC, &data) < 0) {
+        int e = errno;
+        ALOGE("ion_alloc(len=%zu) DMA_HEAP_IOCTL_ALLOC failed: %s", len, strerror(e));
+        return -e;
+    }
+    *handle = (int)data.fd;
+    return 0;
+}
+__attribute__((visibility("default")))
+int ion_share(int fd, int handle, int* share_fd) {
+    (void)fd;
+    if (!share_fd) return -EINVAL;
+    *share_fd = dup(handle);
+    return (*share_fd >= 0) ? 0 : -errno;
+}
+__attribute__((visibility("default")))
+int ion_free(int fd, int handle) {
+    (void)fd;
+    if (handle >= 0) close(handle);
+    return 0;
+}
+__attribute__((visibility("default")))
+int ion_import(int fd, int share_fd, int* handle) {
+    (void)fd;
+    if (!handle) return -EINVAL;
+    *handle = dup(share_fd);
+    return (*handle >= 0) ? 0 : -errno;
+}
+__attribute__((visibility("default")))
+int ion_map(int fd, int handle, size_t length, int prot, int flags, off_t offset,
+            unsigned char** ptr, int* map_fd) {
+    (void)fd;
+    if (!ptr || !map_fd) return -EINVAL;
+    *map_fd = dup(handle);
+    if (*map_fd < 0) return -errno;
+    void* p = mmap(nullptr, length, prot, flags, *map_fd, offset);
+    if (p == MAP_FAILED) {
+        int e = errno;
+        close(*map_fd);
+        *map_fd = -1;
+        return -e;
+    }
+    *ptr = (unsigned char*)p;
     return 0;
 }
 __attribute__((visibility("default")))

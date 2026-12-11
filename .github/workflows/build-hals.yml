@@ -21,37 +21,37 @@ jobs:
           CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p out/universal out/oneui out/coloros
+          mkdir -p build_out/universal build_out/oneui build_out/coloros
 
           "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
             universal/vibrator-hal/umi-vibrator-hal.cpp \
             -lbinder_ndk -llog -pthread \
-            -o out/universal/umi-vibrator-hal
-          "$STRIP" out/universal/umi-vibrator-hal
+            -o build_out/universal/umi-vibrator-hal
+          "$STRIP" build_out/universal/umi-vibrator-hal
 
           "$CC" -O2 -Wall -Wextra \
             universal/fod-bridge/umi-fod-bridge.c \
             -pthread \
-            -o out/universal/umi-fod-bridge
-          "$STRIP" out/universal/umi-fod-bridge
+            -o build_out/universal/umi-fod-bridge
+          "$STRIP" build_out/universal/umi-fod-bridge
 
           "$CC" -O2 -fPIC -shared -Wall -Wextra \
             oneui/sensors-lift-hal/sensors_samsung_lift.c \
             -llog \
-            -o out/oneui/sensors.samsung_lift.so
-          "$STRIP" out/oneui/sensors.samsung_lift.so
+            -o build_out/oneui/sensors.samsung_lift.so
+          "$STRIP" build_out/oneui/sensors.samsung_lift.so
 
           "$CC" -O2 -Wall -Wextra \
             oneui/sensors-lift-hal/umi_pickup_bridge.c \
             -ldl -llog \
-            -o out/oneui/umi-pickup-bridge
-          "$STRIP" out/oneui/umi-pickup-bridge
+            -o build_out/oneui/umi-pickup-bridge
+          "$STRIP" build_out/oneui/umi-pickup-bridge
 
           "$CC" -O2 -Wall -Wextra -nostartfiles \
             coloros/umi-raise-wake/umi-raise-wake.c \
             -ldl -pthread \
-            -o out/coloros/umi-raise-wake
-          "$STRIP" out/coloros/umi-raise-wake
+            -o build_out/coloros/umi-raise-wake
+          "$STRIP" build_out/coloros/umi-raise-wake
 
       - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
         run: |
@@ -59,14 +59,14 @@ jobs:
           CXX32="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi31-clang++"
           CXX64="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p out/universal/lib/hw out/universal/lib64/hw
+          mkdir -p build_out/universal/lib/hw build_out/universal/lib64/hw
           "$CXX32" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
             universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o out/universal/lib/hw/audio.bluetooth.default.so
+            -o build_out/universal/lib/hw/audio.bluetooth.default.so
           "$CXX64" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
             universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o out/universal/lib64/hw/audio.bluetooth.default.so
-          "$STRIP" out/universal/lib/hw/audio.bluetooth.default.so out/universal/lib64/hw/audio.bluetooth.default.so
+            -o build_out/universal/lib64/hw/audio.bluetooth.default.so
+          "$STRIP" build_out/universal/lib/hw/audio.bluetooth.default.so build_out/universal/lib64/hw/audio.bluetooth.default.so
 
       - name: Fetch AOSP AIDL interfaces & build umi-btaudio-hal (aarch64)
         run: |
@@ -112,11 +112,11 @@ jobs:
             -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Iuniversal/btaudio-hal \
             universal/btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
             -lbinder_ndk -llog -pthread \
-            -o out/universal/umi-btaudio-hal
-          "$STRIP" out/universal/umi-btaudio-hal
-          ls -lh out/universal/ out/oneui/ out/coloros/
+            -o build_out/universal/umi-btaudio-hal
+          "$STRIP" build_out/universal/umi-btaudio-hal
+          ls -lh build_out/universal/ build_out/oneui/ build_out/coloros/
 
       - uses: actions/upload-artifact@v4
         with:
           name: umi-port-hals
-          path: out/
+          path: build_out/

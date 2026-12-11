@@ -136,7 +136,7 @@ jobs:
           done
           GK_SRCS=$(find /tmp/gk_gen/src -name '*.cpp' | sort)
           "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
-            -I/tmp/gk_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp \
+            -I/tmp/gk_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Ioneui/btaudio-hal \
             oneui/gatekeeper-hal/umi-gatekeeper-hal.cpp $GK_SRCS \
             -lbinder_ndk -llog -pthread \
             -o build_out/oneui/umi-gatekeeper-hal

@@ -842,14 +842,10 @@ private:
         }
 
         if (!mBlockPool) {
-            C2BlockPool::local_id_t poolId;
-            {
-                auto lock = mIntfImpl->lock();
-                poolId = mIntfImpl->getOutputPoolId();
-            }
-            c2_status_t err = GetCodec2BlockPool(poolId, shared_from_this(), &mBlockPool);
+            // Always use BASIC_LINEAR (0) to bypass Android 17<->11 BufferPool2 FMQ mismatch
+            c2_status_t err = GetCodec2BlockPool(C2BlockPool::BASIC_LINEAR, shared_from_this(), &mBlockPool);
             if (err != C2_OK || !mBlockPool) {
-                ALOGE("GetCodec2BlockPool(%llu) failed: %d", (unsigned long long)poolId, err);
+                ALOGE("GetCodec2BlockPool(BASIC_LINEAR) failed: %d", err);
                 work->workletsProcessed = 1u;
                 work->result = C2_NO_MEMORY;
                 deliverWork(std::move(work));
@@ -1155,7 +1151,10 @@ struct umi_dma_heap_alloc_data {
 
 __attribute__((visibility("default")))
 int ion_open(void) {
-    return open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
+    int fd = open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) ALOGE("ion_open(/dev/dma_heap/system) failed: %s", strerror(errno));
+    else ALOGI("ion_open(/dev/dma_heap/system) -> fd=%d", fd);
+    return fd;
 }
 __attribute__((visibility("default")))
 int ion_close(int fd) {
@@ -1174,7 +1173,11 @@ int ion_alloc_fd(int fd, size_t len, size_t align, unsigned int heap_mask,
     struct umi_dma_heap_alloc_data data = {};
     data.len = (len + 4095ULL) & ~4095ULL;
     data.fd_flags = O_RDWR | O_CLOEXEC;
-    if (ioctl(fd, UMI_DMA_HEAP_IOCTL_ALLOC, &data) < 0) return -errno;
+    if (ioctl(fd, UMI_DMA_HEAP_IOCTL_ALLOC, &data) < 0) {
+        int e = errno;
+        ALOGE("ion_alloc_fd(len=%zu) DMA_HEAP_IOCTL_ALLOC failed: %s", len, strerror(e));
+        return -e;
+    }
     *handle_fd = (int)data.fd;
     return 0;
 }

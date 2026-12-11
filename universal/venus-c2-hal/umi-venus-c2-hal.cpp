@@ -790,7 +790,6 @@ private:
             mFd = -1;
         }
         mBlockPool.reset();
-        mVerifiedPool = false;
     }
 
     void processWork(std::unique_ptr<C2Work> work) {
@@ -856,20 +855,6 @@ private:
                 deliverWork(std::move(work));
                 return;
             }
-        }
-        // Verify pool can allocate; if ION/BLOB pool fails on ACK 6.18, switch to DEFAULT_LINEAR (ashmem)
-        if (!mVerifiedPool) {
-            std::shared_ptr<C2LinearBlock> probe;
-            C2MemoryUsage usage = {C2MemoryUsage::CPU_READ, C2MemoryUsage::CPU_WRITE};
-            if (mBlockPool->fetchLinearBlock(4096, usage, &probe) != C2_OK || !probe) {
-                std::shared_ptr<C2AllocatorStore> store = android::GetCodec2PlatformAllocatorStore();
-                std::shared_ptr<C2Allocator> alloc;
-                if (store && store->fetchAllocator(C2AllocatorStore::DEFAULT_LINEAR, &alloc) == C2_OK && alloc) {
-                    mBlockPool = std::make_shared<C2BasicLinearBlockPool>(alloc);
-                    ALOGI("Switched output pool to DEFAULT_LINEAR (ashmem/dmabuf)");
-                }
-            }
-            mVerifiedPool = true;
         }
 
         // Get an available V4L2 OUTPUT buffer
@@ -1050,7 +1035,6 @@ private:
     uint32_t mNextOutIdx = 0;
     uint32_t mInFlightOut = 0;
     bool mSentCsd = false;
-    bool mVerifiedPool = false;
     std::shared_ptr<C2BlockPool> mBlockPool;
 };
 
@@ -1158,6 +1142,41 @@ int32_t _ZN7android8hardware5media2c24V1_015IComponentStore17registerAsServiceER
 void _ZNSt3__122__libcpp_verbose_abortEPKcz(const char* fmt, ...) {
     (void)fmt;
     abort();
+}
+
+// Interpose libion.so for Android 11 libcodec2_vndk.so on ACK 6.18 (/dev/dma_heap/system)
+struct umi_dma_heap_alloc_data {
+    uint64_t len;
+    uint32_t fd;
+    uint32_t fd_flags;
+    uint64_t heap_flags;
+};
+#define UMI_DMA_HEAP_IOCTL_ALLOC _IOWR('H', 0x0, struct umi_dma_heap_alloc_data)
+
+__attribute__((visibility("default")))
+int ion_open(void) {
+    return open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
+}
+__attribute__((visibility("default")))
+int ion_close(int fd) {
+    return close(fd);
+}
+__attribute__((visibility("default")))
+int ion_is_legacy(int fd) {
+    (void)fd;
+    return 0;
+}
+__attribute__((visibility("default")))
+int ion_alloc_fd(int fd, size_t len, size_t align, unsigned int heap_mask,
+                 unsigned int flags, int* handle_fd) {
+    (void)align; (void)heap_mask; (void)flags;
+    if (!handle_fd) return -EINVAL;
+    struct umi_dma_heap_alloc_data data = {};
+    data.len = (len + 4095ULL) & ~4095ULL;
+    data.fd_flags = O_RDWR | O_CLOEXEC;
+    if (ioctl(fd, UMI_DMA_HEAP_IOCTL_ALLOC, &data) < 0) return -errno;
+    *handle_fd = (int)data.fd;
+    return 0;
 }
 }
 

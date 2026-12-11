@@ -82,6 +82,7 @@ jobs:
             -I/tmp/aosp_media/audio/include \
             universal/venus-c2-hal/umi-venus-c2-hal.cpp \
             -nodefaultlibs \
+            -Wl,--export-dynamic \
             -L/tmp/stubs \
             -Wl,--no-as-needed \
             -l:libcodec2_hidl@1.0.so \

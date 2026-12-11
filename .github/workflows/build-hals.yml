@@ -47,7 +47,7 @@ jobs:
             -o out/oneui/umi-pickup-bridge
           "$STRIP" out/oneui/umi-pickup-bridge
 
-          "$CC" -O2 -Wall -Wextra \
+          "$CC" -O2 -Wall -Wextra -nostartfiles \
             coloros/umi-raise-wake/umi-raise-wake.c \
             -ldl -pthread \
             -o out/coloros/umi-raise-wake

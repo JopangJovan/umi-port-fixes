@@ -11,6 +11,9 @@ on:
       - 'coloros/umi-raise-wake/**'
       - '.github/workflows/build-hals.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,6 +57,11 @@ jobs:
             -ldl -pthread \
             -o build_out/coloros/umi-raise-wake
           "$STRIP" build_out/coloros/umi-raise-wake
+
+          "$CC" -O2 -Wall -Wextra \
+            universal/venus-c2-hal/venus_test.c \
+            -o build_out/universal/venus_test
+          "$STRIP" build_out/universal/venus_test
 
       - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
         run: |
@@ -122,3 +130,14 @@ jobs:
         with:
           name: umi-port-hals
           path: build_out/
+
+      - name: Publish latest build_out to prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-hals
+          name: Latest Umi Port HALs
+          prerelease: true
+          files: |
+            build_out/universal/*
+            build_out/oneui/umi-*
+            build_out/coloros/*

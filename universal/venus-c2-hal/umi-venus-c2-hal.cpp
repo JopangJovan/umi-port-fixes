@@ -246,7 +246,7 @@ public:
                 .withDefault(new C2StreamPictureSizeInfo::input(0u, 1920, 1080))
                 .withFields({
                     C2F(mSize, width).inRange(128, 4096, 2),
-                    C2F(mSize, height).inRange(128, 2160, 2),
+                    C2F(mSize, height).inRange(128, 4096, 2),
                 })
                 .withSetter(SizeSetter)
                 .build());
@@ -1081,15 +1081,20 @@ public:
         return C2_OMITTED;
     }
 
-    c2_status_t query_sm(const std::vector<C2Param*>&,
-                         const std::vector<C2Param::Index>&,
-                         std::vector<std::unique_ptr<C2Param>>* const) const override {
-        return C2_OK;
+    c2_status_t query_sm(const std::vector<C2Param*>& stackParams,
+                         const std::vector<C2Param::Index>& heapParamIndices,
+                         std::vector<std::unique_ptr<C2Param>>* const heapParams) const override {
+        for (C2Param* p : stackParams) {
+            if (p) p->invalidate();
+        }
+        if (heapParams) heapParams->clear();
+        return (stackParams.empty() && heapParamIndices.empty()) ? C2_OK : C2_BAD_INDEX;
     }
 
-    c2_status_t config_sm(const std::vector<C2Param*>&,
-                          std::vector<std::unique_ptr<C2SettingResult>>* const) override {
-        return C2_OK;
+    c2_status_t config_sm(const std::vector<C2Param*>& params,
+                          std::vector<std::unique_ptr<C2SettingResult>>* const failures) override {
+        if (failures) failures->clear();
+        return params.empty() ? C2_OK : C2_BAD_INDEX;
     }
 
     std::shared_ptr<C2ParamReflector> getParamReflector() const override {

@@ -7,6 +7,7 @@ on:
       - 'vibrator-hal/**'
       - 'btaudio-hal/**'
       - 'fod-bridge/**'
+      - 'sensors-lift-hal/**'
       - '.github/workflows/build-hals.yml'
 
 jobs:
@@ -32,6 +33,11 @@ jobs:
             -pthread \
             -o out/umi-fod-bridge
           "$STRIP" out/umi-fod-bridge
+          "$CXX" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
+            sensors-lift-hal/sensors_samsung_lift.cpp \
+            -llog \
+            -o out/sensors.samsung_lift.so
+          "$STRIP" out/sensors.samsung_lift.so
 
       - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
         run: |

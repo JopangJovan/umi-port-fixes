@@ -6,6 +6,7 @@ on:
     paths:
       - 'vibrator-hal/**'
       - 'btaudio-hal/**'
+      - 'fod-bridge/**'
       - '.github/workflows/build-hals.yml'
 
 jobs:
@@ -18,6 +19,7 @@ jobs:
         run: |
           NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           mkdir -p out
           "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
@@ -25,6 +27,11 @@ jobs:
             -lbinder_ndk -llog -pthread \
             -o out/umi-vibrator-hal
           "$STRIP" out/umi-vibrator-hal
+          "$CC" -O2 -Wall -Wextra \
+            fod-bridge/umi-fod-bridge.c \
+            -pthread \
+            -o out/umi-fod-bridge
+          "$STRIP" out/umi-fod-bridge
 
       - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
         run: |

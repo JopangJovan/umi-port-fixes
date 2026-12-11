@@ -194,6 +194,11 @@ class Aw8697Vibrator {
     void off() {
         cancelAsync();
         std::lock_guard<std::mutex> lk(hwLock_);
+        // Do not abort an in-flight short AW8697 RAM click (e.g. OneUI 9 7ms SemHapticSegment):
+        // the RAM waveform self-terminates in hardware in ~20ms.
+        if (std::chrono::steady_clock::now() < ramProtectUntil_) {
+            return;
+        }
         writeSysfs(sysfs_ + "/activate", "0");
     }
 
@@ -208,8 +213,20 @@ class Aw8697Vibrator {
             char gbuf[16];
             snprintf(gbuf, sizeof(gbuf), "0x%02x", currentGain_);
             writeSysfs(sysfs_ + "/gain", gbuf);
-            writeSysfs(sysfs_ + "/duration", std::to_string(timeoutMs));
-            writeSysfs(sysfs_ + "/activate", "1");
+            if (timeoutMs <= 35) {
+                writeSysfs(sysfs_ + "/activate_mode", "1");
+                writeSysfs(sysfs_ + "/index", timeoutMs <= 12 ? "2" : "1");
+                writeSysfs(sysfs_ + "/duration", std::to_string(timeoutMs));
+                writeSysfs(sysfs_ + "/activate", "1");
+                ramProtectUntil_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(30);
+            } else {
+                ramProtectUntil_ = {};
+                writeSysfs(sysfs_ + "/activate_mode", "0");
+                writeSysfs(sysfs_ + "/effect_id", "0");
+                writeSysfs(sysfs_ + "/index", "0");
+                writeSysfs(sysfs_ + "/duration", std::to_string(timeoutMs));
+                writeSysfs(sysfs_ + "/activate", "1");
+            }
         }
         uint64_t mySeq = seq_.load();
         if (callback) {
@@ -358,15 +375,18 @@ class Aw8697Vibrator {
         std::lock_guard<std::mutex> lk(hwLock_);
         char gbuf[16];
         snprintf(gbuf, sizeof(gbuf), "0x%02x", gain);
+        writeSysfs(sysfs_ + "/activate_mode", "1");
         writeSysfs(sysfs_ + "/gain", gbuf);
         writeSysfs(sysfs_ + "/index", std::to_string(index));
         writeSysfs(sysfs_ + "/duration", std::to_string(fallbackMs));
         writeSysfs(sysfs_ + "/activate", "1");
+        ramProtectUntil_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(30);
     }
 
     std::string sysfs_;
     uint8_t currentGain_;
     float resonantFreqHz_;
+    std::chrono::steady_clock::time_point ramProtectUntil_{};
     std::mutex hwLock_;
     std::mutex cvLock_;
     std::condition_variable cv_;
@@ -439,8 +459,12 @@ static binder_status_t onTransact(AIBinder *binder, transaction_code_t code,
         case TX_SET_AMPLITUDE: {
             float amp = 1.0f;
             AParcel_readFloat(in, &amp);
-            if (amp <= 0.0f || amp > 1.0f || std::isnan(amp)) {
+            if (std::isnan(amp) || amp > 1.0f || amp == 0.0f) {
                 return writeIllegalArg(out);
+            }
+            // Samsung OneUI 9 sends -1.0f (DEFAULT_AMPLITUDE) for SemHapticSegment
+            if (amp < 0.0f) {
+                amp = 0.85f;
             }
             vib->setAmplitude(amp);
             return writeOk(out);

@@ -541,7 +541,9 @@ public:
     c2_status_t querySupportedValues_vb(
             std::vector<C2FieldSupportedValuesQuery>& fields,
             c2_blocking_t mayBlock) const override {
-        return mImpl->querySupportedValues(fields, mayBlock);
+        c2_status_t err = mImpl->querySupportedValues(fields, mayBlock);
+        ALOGI("querySupportedValues_vb(%s): count=%zu err=%d", mName.c_str(), fields.size(), err);
+        return err;
     }
 
 private:
@@ -1037,34 +1039,34 @@ private:
 class VenusC2Store : public C2ComponentStore {
 public:
     VenusC2Store() : mReflector(std::make_shared<C2ReflectorHelper>()) {
-        addTrait("c2.v4l2.avc.encoder", "video/avc", "OMX.qcom.video.encoder.avc");
-        addTrait("c2.v4l2.hevc.encoder", "video/hevc", "OMX.qcom.video.encoder.hevc");
+        addTrait("c2.v4l2.avc.encoder", "video/avc");
+        addTrait("c2.v4l2.hevc.encoder", "video/hevc");
     }
 
     C2String getName() const override { return "default"; }
 
     c2_status_t createComponent(C2String name,
                                 std::shared_ptr<C2Component>* const component) override {
-        bool isHevc = (name == "c2.v4l2.hevc.encoder" || name == "OMX.qcom.video.encoder.hevc");
-        bool isAvc = (name == "c2.v4l2.avc.encoder" || name == "OMX.qcom.video.encoder.avc");
+        bool isHevc = (name == "c2.v4l2.hevc.encoder");
+        bool isAvc = (name == "c2.v4l2.avc.encoder");
         if (!isAvc && !isHevc) return C2_NOT_FOUND;
 
-        std::string canonical = isHevc ? "c2.v4l2.hevc.encoder" : "c2.v4l2.avc.encoder";
         c2_node_id_t id = mNextId.fetch_add(1);
-        auto intf = std::make_shared<VenusEncIntf>(mReflector, canonical, isHevc);
-        *component = std::make_shared<VenusEncComponent>(canonical, id, intf);
+        auto intf = std::make_shared<VenusEncIntf>(mReflector, name, isHevc);
+        *component = std::make_shared<VenusEncComponent>(name, id, intf);
+        ALOGI("createComponent(%s) ok", name.c_str());
         return C2_OK;
     }
 
     c2_status_t createInterface(C2String name,
                                 std::shared_ptr<C2ComponentInterface>* const interface) override {
-        bool isHevc = (name == "c2.v4l2.hevc.encoder" || name == "OMX.qcom.video.encoder.hevc");
-        bool isAvc = (name == "c2.v4l2.avc.encoder" || name == "OMX.qcom.video.encoder.avc");
+        bool isHevc = (name == "c2.v4l2.hevc.encoder");
+        bool isAvc = (name == "c2.v4l2.avc.encoder");
         if (!isAvc && !isHevc) return C2_NOT_FOUND;
 
-        std::string canonical = isHevc ? "c2.v4l2.hevc.encoder" : "c2.v4l2.avc.encoder";
-        auto intf = std::make_shared<VenusEncIntf>(mReflector, canonical, isHevc);
-        *interface = std::make_shared<VenusEncInterface>(canonical, 0, intf);
+        auto intf = std::make_shared<VenusEncIntf>(mReflector, name, isHevc);
+        *interface = std::make_shared<VenusEncInterface>(name, 0, intf);
+        ALOGI("createInterface(%s) ok", name.c_str());
         return C2_OK;
     }
 
@@ -1132,15 +1134,13 @@ public:
     }
 
 private:
-    void addTrait(const std::string& name, const std::string& mediaType,
-                  const std::string& alias) {
+    void addTrait(const std::string& name, const std::string& mediaType) {
         auto t = std::make_shared<C2Component::Traits>();
         t->name = name;
         t->domain = C2Component::DOMAIN_VIDEO;
         t->kind = C2Component::KIND_ENCODER;
         t->rank = 1; // Higher priority than c2.android.*.encoder (rank 0x200)
         t->mediaType = mediaType;
-        t->aliases.push_back(alias);
         mTraits.push_back(t);
     }
 

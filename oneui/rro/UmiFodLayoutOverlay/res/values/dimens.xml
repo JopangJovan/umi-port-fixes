@@ -10,9 +10,7 @@
     <!-- Keep Now Bar lower away from FOD icon -->
     <dimen name="now_bar_bottom_margin">0.0dp</dimen>
 
-    <!-- Lift & slightly compact PIN pad so it never overlaps umi optical FOD (178dp from bottom) -->
-    <dimen name="kg_pin_container_margin_bottom">195.0dp</dimen>
+    <!-- Lift PIN pad gently above umi optical FOD while keeping full stock button size -->
+    <dimen name="kg_pin_container_margin_bottom">120.0dp</dimen>
     <dimen name="kg_pin_eca_margin_bottom">12.0dp</dimen>
-    <dimen name="num_pad_key_size_ratio">0.148</dimen>
-    <dimen name="num_pad_key_bottom_margin_ratio">0.015</dimen>
 </resources>

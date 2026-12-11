@@ -10,7 +10,9 @@
     <!-- Keep Now Bar lower away from FOD icon -->
     <dimen name="now_bar_bottom_margin">0.0dp</dimen>
 
-    <!-- Lift PIN pad gently above umi optical FOD while keeping full stock button size -->
+    <!-- Lift PIN & Pattern lockscreen gently above umi optical FOD while keeping full stock size -->
     <dimen name="kg_pin_container_margin_bottom">120.0dp</dimen>
     <dimen name="kg_pin_eca_margin_bottom">12.0dp</dimen>
+    <dimen name="kg_pattern_lock_pattern_view_margin_bottom">120.0dp</dimen>
+    <dimen name="kg_pattern_eca_margin_bottom">12.0dp</dimen>
 </resources>

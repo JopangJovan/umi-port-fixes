@@ -62,8 +62,13 @@ jobs:
             echo "" | "$CC" -x c -shared -Wl,-soname,"$lib" -o "/tmp/stubs/$lib" -
           done
 
+          # Override NDK libc++ __config_site so ABI namespace is __1 (matching /vendor/lib64/libc++.so)
+          NDK_SYS="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          mkdir -p /tmp/cxx_override
+          sed 's/__ndk1/__1/g' "$NDK_SYS/usr/include/c++/v1/__config_site" > /tmp/cxx_override/__config_site
+
           "$CXX" -O2 -std=c++17 -fno-exceptions -Wall -Wextra -Wno-deprecated-copy -Wno-invalid-specialization \
-            -D_LIBCPP_ABI_NAMESPACE=__1 \
+            -isystem /tmp/cxx_override \
             -D__ANDROID_VNDK__ \
             -I/tmp/aosp_av/media/codec2/core/include \
             -I/tmp/aosp_av/media/codec2/vndk/include \
@@ -93,6 +98,8 @@ jobs:
           "$STRIP" dist/umi-venus-c2-hal
           file dist/umi-venus-c2-hal
           readelf -d dist/umi-venus-c2-hal | grep NEEDED
+          echo "=== CHECK FOR ANY __ndk1 SYMBOLS (MUST BE EMPTY) ==="
+          ! readelf -Ws dist/umi-venus-c2-hal | grep "__ndk1"
           ls -lh dist/umi-venus-c2-hal
 
       - name: Publish to venus-c2-hal prerelease

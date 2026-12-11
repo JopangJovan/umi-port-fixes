@@ -1,0 +1,94 @@
+name: Build Umi Venus Codec2 HAL (aarch64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'universal/venus-c2-hal/**'
+      - '.github/workflows/build-venus-c2.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Android 11 Codec2 headers & build umi-venus-c2-hal
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang++"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+
+          git clone --depth 1 --filter=blob:none --sparse --branch android-11.0.0_r48 \
+            https://android.googlesource.com/platform/frameworks/av /tmp/aosp_av
+          git -C /tmp/aosp_av sparse-checkout set \
+            media/codec2/core/include \
+            media/codec2/vndk/include \
+            media/codec2/components/base/include
+
+          git clone --depth 1 --filter=blob:none --sparse --branch android-11.0.0_r48 \
+            https://android.googlesource.com/platform/system/core /tmp/aosp_core
+          git -C /tmp/aosp_core sparse-checkout set \
+            libutils/include libcutils/include libsystem/include
+
+          git clone --depth 1 --filter=blob:none --sparse --branch android-11.0.0_r48 \
+            https://android.googlesource.com/platform/frameworks/native /tmp/aosp_native
+          git -C /tmp/aosp_native sparse-checkout set \
+            libs/nativewindow/include libs/arect/include
+
+          # Create empty stub shared libraries with exact SONAMEs for DT_NEEDED
+          mkdir -p /tmp/stubs dist
+          for lib in \
+            libcodec2_hidl@1.0.so \
+            libcodec2_vndk.so \
+            libcodec2.so \
+            android.hardware.media.c2@1.0.so \
+            libhidlbase.so \
+            libutils.so \
+            libc++.so; do
+            echo "" | "$CC" -x c -shared -Wl,-soname,"$lib" -o "/tmp/stubs/$lib" -
+          done
+
+          "$CXX" -O2 -std=c++17 -Wall -Wextra \
+            -D_LIBCPP_ABI_NAMESPACE=__1 \
+            -D__ANDROID_VNDK__ \
+            -I/tmp/aosp_av/media/codec2/core/include \
+            -I/tmp/aosp_av/media/codec2/vndk/include \
+            -I/tmp/aosp_av/media/codec2/components/base/include \
+            -I/tmp/aosp_core/libutils/include \
+            -I/tmp/aosp_core/libcutils/include \
+            -I/tmp/aosp_core/libsystem/include \
+            -I/tmp/aosp_native/libs/nativewindow/include \
+            -I/tmp/aosp_native/libs/arect/include \
+            universal/venus-c2-hal/umi-venus-c2-hal.cpp \
+            -nodefaultlibs \
+            -L/tmp/stubs \
+            -Wl,--no-as-needed \
+            -l:libcodec2_hidl@1.0.so \
+            -l:libcodec2_vndk.so \
+            -l:libcodec2.so \
+            -l:android.hardware.media.c2@1.0.so \
+            -l:libhidlbase.so \
+            -l:libutils.so \
+            -l:libc++.so \
+            -llog -lc -lm -ldl \
+            -Wl,--unresolved-symbols=ignore-all \
+            -o dist/umi-venus-c2-hal
+
+          "$STRIP" dist/umi-venus-c2-hal
+          file dist/umi-venus-c2-hal
+          readelf -d dist/umi-venus-c2-hal | grep NEEDED
+          ls -lh dist/umi-venus-c2-hal
+
+      - name: Publish to venus-c2-hal prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: venus-c2-hal
+          name: Umi Venus Codec2 HAL
+          prerelease: true
+          files: dist/umi-venus-c2-hal

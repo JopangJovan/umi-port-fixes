@@ -1,0 +1,6 @@
+id=umi_venus_fw
+name=Umi Venus HW Video Codec Firmware
+version=v1
+versionCode=1
+author=JopangJovan
+description=Loads squashed venus.mbn and re-binds mainline qcom-venus (ACK 6.18) after /data mount

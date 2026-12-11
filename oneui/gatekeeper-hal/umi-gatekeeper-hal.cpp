@@ -11,6 +11,8 @@
 #include <aidl/android/hardware/gatekeeper/BnGatekeeper.h>
 #include <aidl/android/hardware/gatekeeper/GatekeeperEnrollResponse.h>
 #include <aidl/android/hardware/gatekeeper/GatekeeperVerifyResponse.h>
+#include <aidl/android/hardware/security/keymint/HardwareAuthToken.h>
+#include <aidl/android/hardware/security/keymint/HardwareAuthenticatorType.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <android/log.h>
@@ -268,7 +270,6 @@ class UmiGatekeeper : public aidl::android::hardware::gatekeeper::BnGatekeeper {
         std::lock_guard<std::mutex> lk(mu_);
         out->statusCode = aidl::android::hardware::gatekeeper::IGatekeeper::ERROR_GENERAL_FAILURE;
         out->timeoutMs = 0;
-        out->hardwareAuthToken.clear();
 
         if (enrolledPasswordHandle.size() != sizeof(UmiPasswordHandle) || providedPassword.empty()) {
             __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "verify(uid=%d): invalid handle len=%zu",
@@ -288,20 +289,26 @@ class UmiGatekeeper : public aidl::android::hardware::gatekeeper::BnGatekeeper {
             return ndk::ScopedAStatus::ok();
         }
 
-        HwAuthToken hat{};
-        hat.version = 0;
-        hat.challenge = static_cast<uint64_t>(challenge);
-        hat.user_id = h.user_id;
-        hat.authenticator_id = 0;
-        hat.authenticator_type = htonl(1); // HW_AUTH_PASSWORD
-        hat.timestamp = htobe64(bootTimeMs());
-        hmacSha256(masterKey_, reinterpret_cast<const uint8_t *>(&hat),
-                   offsetof(HwAuthToken, hmac), hat.hmac);
+        uint64_t tsMs = bootTimeMs();
+        HwAuthToken rawHat{};
+        rawHat.version = 0;
+        rawHat.challenge = static_cast<uint64_t>(challenge);
+        rawHat.user_id = h.user_id;
+        rawHat.authenticator_id = 0;
+        rawHat.authenticator_type = htonl(1); // HW_AUTH_PASSWORD
+        rawHat.timestamp = htobe64(tsMs);
+        hmacSha256(masterKey_, reinterpret_cast<const uint8_t *>(&rawHat),
+                   offsetof(HwAuthToken, hmac), rawHat.hmac);
 
         out->statusCode = aidl::android::hardware::gatekeeper::IGatekeeper::STATUS_OK;
         out->timeoutMs = 0;
-        out->hardwareAuthToken.assign(reinterpret_cast<const uint8_t *>(&hat),
-                                      reinterpret_cast<const uint8_t *>(&hat) + sizeof(hat));
+        out->hardwareAuthToken.challenge = challenge;
+        out->hardwareAuthToken.userId = static_cast<int64_t>(h.user_id);
+        out->hardwareAuthToken.authenticatorId = 0;
+        out->hardwareAuthToken.authenticatorType =
+            aidl::android::hardware::security::keymint::HardwareAuthenticatorType::PASSWORD;
+        out->hardwareAuthToken.timestamp.milliSeconds = static_cast<int64_t>(tsMs);
+        out->hardwareAuthToken.mac.assign(rawHat.hmac, rawHat.hmac + 32);
 
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "verify(uid=%d) OK sid=%llu",
                             uid, static_cast<unsigned long long>(h.user_id));

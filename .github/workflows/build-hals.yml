@@ -4,10 +4,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'vibrator-hal/**'
-      - 'btaudio-hal/**'
-      - 'fod-bridge/**'
-      - 'sensors-lift-hal/**'
+      - 'universal/**'
+      - 'oneui/sensors-lift-hal/**'
+      - 'coloros/umi-raise-wake/**'
       - '.github/workflows/build-hals.yml'
 
 jobs:
@@ -16,28 +15,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build umi-vibrator-hal (aarch64)
+      - name: Build Universal & OneUI C/C++ HALs and Executables (aarch64)
         run: |
           NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p out
+          mkdir -p out/universal out/oneui out/coloros
+
           "$CXX" -O2 -std=c++17 -Wall -Wextra -static-libstdc++ \
-            vibrator-hal/umi-vibrator-hal.cpp \
+            universal/vibrator-hal/umi-vibrator-hal.cpp \
             -lbinder_ndk -llog -pthread \
-            -o out/umi-vibrator-hal
-          "$STRIP" out/umi-vibrator-hal
+            -o out/universal/umi-vibrator-hal
+          "$STRIP" out/universal/umi-vibrator-hal
+
           "$CC" -O2 -Wall -Wextra \
-            fod-bridge/umi-fod-bridge.c \
+            universal/fod-bridge/umi-fod-bridge.c \
             -pthread \
-            -o out/umi-fod-bridge
-          "$STRIP" out/umi-fod-bridge
+            -o out/universal/umi-fod-bridge
+          "$STRIP" out/universal/umi-fod-bridge
+
           "$CC" -O2 -fPIC -shared -Wall -Wextra \
-            sensors-lift-hal/sensors_samsung_lift.c \
+            oneui/sensors-lift-hal/sensors_samsung_lift.c \
             -llog \
-            -o out/sensors.samsung_lift.so
-          "$STRIP" out/sensors.samsung_lift.so
+            -o out/oneui/sensors.samsung_lift.so
+          "$STRIP" out/oneui/sensors.samsung_lift.so
+
+          "$CC" -O2 -Wall -Wextra \
+            oneui/sensors-lift-hal/umi_pickup_bridge.c \
+            -ldl -llog \
+            -o out/oneui/umi-pickup-bridge
+          "$STRIP" out/oneui/umi-pickup-bridge
+
+          "$CC" -O2 -Wall -Wextra \
+            coloros/umi-raise-wake/umi-raise-wake.c \
+            -ldl -pthread \
+            -o out/coloros/umi-raise-wake
+          "$STRIP" out/coloros/umi-raise-wake
 
       - name: Build audio.bluetooth.default.so (32-bit arm & 64-bit aarch64)
         run: |
@@ -45,14 +59,14 @@ jobs:
           CXX32="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi31-clang++"
           CXX64="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p out/lib/hw out/lib64/hw
+          mkdir -p out/universal/lib/hw out/universal/lib64/hw
           "$CXX32" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
-            btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o out/lib/hw/audio.bluetooth.default.so
+            universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o out/universal/lib/hw/audio.bluetooth.default.so
           "$CXX64" -O2 -std=c++17 -fPIC -shared -Wall -Wextra -static-libstdc++ \
-            btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
-            -o out/lib64/hw/audio.bluetooth.default.so
-          "$STRIP" out/lib/hw/audio.bluetooth.default.so out/lib64/hw/audio.bluetooth.default.so
+            universal/btaudio-hal/audio_bluetooth_default.cpp -llog -pthread \
+            -o out/universal/lib64/hw/audio.bluetooth.default.so
+          "$STRIP" out/universal/lib/hw/audio.bluetooth.default.so out/universal/lib64/hw/audio.bluetooth.default.so
 
       - name: Fetch AOSP AIDL interfaces & build umi-btaudio-hal (aarch64)
         run: |
@@ -61,7 +75,6 @@ jobs:
           CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++"
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           AIDL=$(ls -1 "$ANDROID_SDK_ROOT"/build-tools/*/aidl | sort -V | tail -n 1)
-          echo "Using AIDL: $AIDL"
 
           mkdir -p /tmp/aosp_aidl /tmp/aidl_gen/src /tmp/aidl_gen/inc
           git clone --depth 1 --filter=blob:none --sparse --branch android-14.0.0_r67 \
@@ -87,7 +100,6 @@ jobs:
           I3=/tmp/aosp_hi/common/fmq/aidl/aidl_api/android.hardware.common.fmq/1
           I4=/tmp/aosp_hi/audio/aidl/aidl_api/android.hardware.audio.common/2
           I5=/tmp/aosp_shi/media/aidl_api/android.media.audio.common.types/2
-          echo "Using I5=$I5"
 
           for f in $(find "$I1" "$I2" "$I3" "$I4" "$I5" -name '*.aidl' | sort); do
             "$AIDL" --lang=ndk --structured --stability=vintf --min_sdk_version=31 \
@@ -97,12 +109,12 @@ jobs:
 
           GEN_SRCS=$(find /tmp/aidl_gen/src -name '*.cpp' | sort)
           "$CXX" -O2 -std=c++17 -static-libstdc++ \
-            -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Ibtaudio-hal \
-            btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
+            -I/tmp/aidl_gen/inc -I/tmp/aosp_fn/libs/binder/ndk/include_cpp -Iuniversal/btaudio-hal \
+            universal/btaudio-hal/umi-btaudio-hal.cpp $GEN_SRCS \
             -lbinder_ndk -llog -pthread \
-            -o out/umi-btaudio-hal
-          "$STRIP" out/umi-btaudio-hal
-          ls -lh out/ out/lib/hw/ out/lib64/hw/
+            -o out/universal/umi-btaudio-hal
+          "$STRIP" out/universal/umi-btaudio-hal
+          ls -lh out/universal/ out/oneui/ out/coloros/
 
       - uses: actions/upload-artifact@v4
         with:

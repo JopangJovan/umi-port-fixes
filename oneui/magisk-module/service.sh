@@ -13,6 +13,13 @@ chmod 0666 /data/vendor/display/hwc3/btaudio.sock 2>/dev/null
   /system/bin/start ack618_fod_light
 ) &
 
+# Start hardware pickup -> Samsung 0x10036 sensor bridge after boot
+(
+  while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done
+  sleep 2
+  /data/adb/modules/umi_btaudio_vib/umi-pickup-bridge >/dev/null 2>&1 &
+) &
+
 # Sync OneUI double_tab_to_wake_up -> /dev/xiaomi-touch extcmd(14, 1/0) & /data/local/tmp/dt2w_enabled
 # Also ensure vibrate_input_devices=0 so VibratorManager routes to AW8697 linear vibrator
 (

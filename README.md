@@ -1,12 +1,30 @@
 # umi-port-fixes
 
-Standalone HALs, FOD daemons, and OneUI 9 / Android 17 port fixes for Xiaomi Mi 10 (`umi`).
+Hardware HALs, native executables, loadable libraries, RROs, and minimal ROM patches for **Xiaomi Mi 10 (`umi`)** on ACK 6.18.
 
-## Contents
-- `vibrator-hal/`: Standalone C++ AIDL V2 linear vibrator HAL (`umi-vibrator-hal.cpp`) for AW8697 LRA (`/sys/bus/i2c/devices/2-005a/`), with VINTF manifest.
-- `btaudio-hal/`: Standalone AIDL V4 `android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default` HAL (`umi-btaudio-hal.cpp`) + companion 32/64-bit `audio.bluetooth.default.so` (shared-memory FMQ over Unix socket) for Samsung OneUI 9 A2DP without patching `com.android.bt`.
-- `fod/`: `umi-fod-bridge.c` and `UmiFodLight.java` optical FOD HBM + dim layer daemons.
-- `oneui9-smali-patches/`:
-  - `Translate.smali` (`vendor/samsung/hardware/health/Translate.h2saTranslate`): populates Samsung `batteryOnline`, `batteryChargeType`, `chargingState`, and `batteryCurrentNow` from non-Samsung HIDL health HAL (fixes `⚡✕ 0` incompatible charger).
-  - `VibratorController$NativeWrapper.smali`: null-safe guards for Samsung `ISehVibrator` checks + `setIntensity` → `setAmplitude` linear mapping.
-  - `BluetoothManagerService.smali`: `ISehBluetooth` `waitForService` → `checkService` (fixes Bluetooth deadlock & `system_server` watchdog).
+Design principle: **HAL / native executable / loadable library first**. Smali patches are kept strictly minimal and only used where no HAL or RRO hook exists.
+
+## Repository Layout
+
+```
+umi-port-fixes/
+├── universal/                  # Cross-ROM HALs & native daemons (OneUI, ColorOS, AOSP)
+│   ├── vibrator-hal/           # Standalone AIDL IVibrator V2 for AW8697 LRA
+│   ├── btaudio-hal/            # Standalone AIDL BT Audio + legacy audio.bluetooth.default.so
+│   ├── fod-bridge/             # FOD HBM + active-touch AOD DT2W daemon (ColorOS + OneUI)
+│   └── fod/                    # FOD overlay / lighting helpers
+├── oneui/                      # OneUI 9 specific HALs, RROs & minimal patches
+│   ├── sensors-lift-hal/       # sensors.samsung_lift.so (0x10036) + umi-pickup-bridge (0% CPU)
+│   ├── rro/                    # UmiFodLayoutOverlay RRO (PIN pad, charging text, Now Bar)
+│   ├── magisk-module/          # service.sh boot hooks & settings sync
+│   └── smali-patches/          # Strictly minimal unavoidable smali (services.jar, secinputdev)
+├── coloros/                    # ColorOS 17 specific daemons & patches
+│   └── umi-raise-wake/         # Hardware ADSP pickup -> KEY_WAKEUP + anti-dizzy IMU bridge
+└── out/                        # Packaged Magisk modules
+    ├── umi-btaudio-vib-magisk.zip
+    └── umi-face-hal-magisk.zip
+```
+
+## Build
+
+GitHub Actions (`.github/workflows/build-hals.yml`) builds all C/C++ HALs, `.so` libraries, and native executables automatically on push.
